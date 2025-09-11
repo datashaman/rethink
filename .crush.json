@@ -1,0 +1,36 @@
+{
+  "$schema": "https://charm.land/crush.json",
+  "lsp": {
+    "python": {
+      "command": "pylsp",
+      "settings": {
+        "pylsp": {
+          "plugins": {
+            "pycodestyle": {
+              "enabled": false
+            },
+            "pyflakes": {
+              "enabled": false
+            },
+            "mccabe": {
+              "enabled": false
+            },
+            "ruff": {
+              "enabled": true,
+              "lineLength": 88,
+              "format": ["I"]
+            },
+            "mypy": {
+              "enabled": true,
+              "live_mode": false
+            },
+            "rope_autoimport": {
+              "enabled": true
+            }
+          },
+          "configurationSources": ["ruff"]
+        }
+      }
+    }
+  }
+}
