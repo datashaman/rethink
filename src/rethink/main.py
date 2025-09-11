@@ -113,7 +113,7 @@ def get_git_info():
 # Get environment info
 cwd = os.getcwd()
 git_info = get_git_info()
-directory_tree = get_directory_tree(Path(cwd))
+tree = get_directory_tree(Path(cwd))
 
 SYSTEM_PROMPT = jinja_env.get_template('system-prompt.md.j2').render(
     app_name='Rethink CLI',
@@ -124,7 +124,7 @@ SYSTEM_PROMPT = jinja_env.get_template('system-prompt.md.j2').render(
     os_version=f"{platform.system()} {platform.release()}",
     today=datetime.now().strftime('%m/%d/%Y'),
     model_name=MODEL_NAME,
-    directory_tree=directory_tree,
+    directory_tree=tree,
     git_branch=git_info['git_branch'],
     main_branch=git_info['main_branch'],
     git_status=git_info['git_status'],
