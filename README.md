@@ -1,6 +1,6 @@
-# Simple AI Chat CLI
+# Rethink CLI
 
-A minimal command-line interface to chat with OpenAI's chat models.
+A command-line interface for interacting with Claude and other AI models to assist with software engineering tasks.
 
 ## Requirements
 
@@ -14,10 +14,9 @@ Install dependencies:
 uv sync
 ```
 
-Copy `.env.example` to .env` and set your OpenAI API key.
+Copy `.env.example` to `.env` and set your Anthropic API key.
 
 Run the chat CLI:
 ```bash
-uv run main.py
+python -m rethink.main
 ```
-
