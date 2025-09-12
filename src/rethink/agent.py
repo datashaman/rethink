@@ -1,6 +1,4 @@
-#!/usr/bin/env python3
-"""Simple CLI to chat with pydantic-ai using Anthropic."""
-import asyncio
+"""Agent setup and configuration for the Rethink CLI."""
 import os
 import sys
 import platform
@@ -20,30 +18,27 @@ from .templating import jinja_env
 MODEL_NAME = os.getenv("MODEL_NAME", "claude-3-5-sonnet-latest")
 COMPACTOR_MODEL_NAME = os.getenv("COMPACTOR_MODEL_NAME", "claude-3-5-sonnet-latest")
 
-api_key = os.getenv("ANTHROPIC_API_KEY")
-if not api_key:
-    sys.stderr.write("Please set the ANTHROPIC_API_KEY environment variable.\n")
-    sys.exit(1)
 
 class AgentContext(CompactContext):
     """Add your agent context here."""
     pass
 
+
 def get_directory_tree(path: Path, max_depth: int = 3, current_depth: int = 0, max_chars: int = 5000) -> str:
     """Generate a directory tree structure."""
     if current_depth >= max_depth:
         return ""
-    
+
     tree = ""
     items = []
-    
+
     try:
         for item in sorted(path.iterdir()):
             if item.name.startswith('.'):
                 continue
             if item.name in ['node_modules', '__pycache__', '.git', 'venv', '.venv']:
                 continue
-            
+
             indent = "  " * current_depth
             if item.is_dir():
                 items.append(f"{indent}- {item.name}/")
@@ -52,21 +47,22 @@ def get_directory_tree(path: Path, max_depth: int = 3, current_depth: int = 0, m
                     items.append(subtree)
             else:
                 items.append(f"{indent}- {item.name}")
-            
+
             if len("\n".join(items)) > max_chars:
                 items.append(f"{indent}... (truncated)")
                 break
     except PermissionError:
         pass
-    
+
     return "\n".join(items)
+
 
 def get_git_info():
     """Get git repository information."""
     try:
-        is_git = subprocess.run(['git', 'rev-parse', '--is-inside-work-tree'], 
+        is_git = subprocess.run(['git', 'rev-parse', '--is-inside-work-tree'],
                               capture_output=True, text=True).returncode == 0
-        
+
         if not is_git:
             return {
                 'is_git_repo': 'No',
@@ -75,25 +71,25 @@ def get_git_info():
                 'git_status': '(not a git repository)',
                 'recent_commits': 'N/A'
             }
-        
-        branch = subprocess.run(['git', 'branch', '--show-current'], 
+
+        branch = subprocess.run(['git', 'branch', '--show-current'],
                               capture_output=True, text=True).stdout.strip()
-        
-        status = subprocess.run(['git', 'status', '--short'], 
+
+        status = subprocess.run(['git', 'status', '--short'],
                               capture_output=True, text=True).stdout.strip()
         if not status:
             status = '(clean)'
-        
-        commits = subprocess.run(['git', 'log', '--oneline', '-5'], 
+
+        commits = subprocess.run(['git', 'log', '--oneline', '-5'],
                                capture_output=True, text=True).stdout.strip()
-        
+
         # Try to determine main branch
         main_branch = 'main'
-        branches = subprocess.run(['git', 'branch', '-r'], 
+        branches = subprocess.run(['git', 'branch', '-r'],
                                 capture_output=True, text=True).stdout
         if 'origin/master' in branches:
             main_branch = 'master'
-        
+
         return {
             'is_git_repo': 'Yes',
             'git_branch': branch or 'detached',
@@ -110,51 +106,49 @@ def get_git_info():
             'recent_commits': 'Unknown'
         }
 
-# Get environment info
-cwd = os.getcwd()
-git_info = get_git_info()
-tree = get_directory_tree(Path(cwd))
 
-SYSTEM_PROMPT = jinja_env.get_template('system-prompt.md.j2').render(
-    app_name='Rethink CLI',
-    feedback_url='https://github.com/datashaman/rethink/issues',
-    cwd=cwd,
-    is_git_repo=git_info['is_git_repo'],
-    platform=platform.system().lower(),
-    os_version=f"{platform.system()} {platform.release()}",
-    today=datetime.now().strftime('%m/%d/%Y'),
-    model_name=MODEL_NAME,
-    directory_tree=tree,
-    git_branch=git_info['git_branch'],
-    main_branch=git_info['main_branch'],
-    git_status=git_info['git_status'],
-    recent_commits=git_info['recent_commits']
-)
+def create_agent() -> Agent[AgentContext, str]:
+    """Create and configure the pydantic-ai Agent."""
+    # Check for API key
+    api_key = os.getenv("ANTHROPIC_API_KEY")
+    if not api_key:
+        sys.stderr.write("Please set the ANTHROPIC_API_KEY environment variable.\n")
+        sys.exit(1)
 
-agent = Agent(
-    model=AnthropicModel(MODEL_NAME),
-    system_prompt=SYSTEM_PROMPT,
-    tools=[
-        run_command, directory_tree, read, edit, multi_edit, grep, glob, write,
-        think, todo_read, todo_write, notebook_read, notebook_edit, batch, content_replace
-    ],
-    history_processors=[
-        CompactorProcessor(
-            model=COMPACTOR_MODEL_NAME,
-        ).__call__,
-    ],
-    deps_type = AgentContext,
-)
+    # Get environment info
+    cwd = os.getcwd()
+    git_info = get_git_info()
+    tree = get_directory_tree(Path(cwd))
 
-async def _main():
-    ctx = AgentContext()
-    await agent.to_cli(deps=ctx)
+    # Generate system prompt
+    system_prompt = jinja_env.get_template('system-prompt.md.j2').render(
+        app_name='Rethink CLI',
+        feedback_url='https://github.com/datashaman/rethink/issues',
+        cwd=cwd,
+        is_git_repo=git_info['is_git_repo'],
+        platform=platform.system().lower(),
+        os_version=f"{platform.system()} {platform.release()}",
+        today=datetime.now().strftime('%m/%d/%Y'),
+        model_name=MODEL_NAME,
+        directory_tree=tree,
+        git_branch=git_info['git_branch'],
+        main_branch=git_info['main_branch'],
+        git_status=git_info['git_status'],
+        recent_commits=git_info['recent_commits']
+    )
 
-
-def main():
-    """Run the CLI."""
-    asyncio.run(_main())
-
-
-if __name__ == "__main__":
-    main()
+    # Create and return the agent
+    return Agent[AgentContext, str](
+        model=AnthropicModel(MODEL_NAME),
+        system_prompt=system_prompt,
+        tools=[
+            run_command, directory_tree, read, edit, multi_edit, grep, glob, write,
+            think, todo_read, todo_write, notebook_read, notebook_edit, batch, content_replace
+        ],
+        history_processors=[
+            CompactorProcessor[AgentContext](
+                model=AnthropicModel(COMPACTOR_MODEL_NAME),
+            ).__call__,
+        ],
+        deps_type=AgentContext,
+    )

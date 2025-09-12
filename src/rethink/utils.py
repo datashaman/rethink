@@ -19,7 +19,13 @@ def fix_system_prompt(message_history: list[ModelMessage], system_prompt: str) -
         )
     if message_history_without_system and isinstance(message_history_without_system[0], ModelRequest):
         # inject system prompt
-        message_history_without_system[0].parts.insert(0, SystemPromptPart(content=system_prompt))
+        first_msg = message_history_without_system[0]
+        parts_list = list(first_msg.parts)
+        parts_list.insert(0, SystemPromptPart(content=system_prompt))
+        message_history_without_system[0] = ModelRequest(
+            parts=parts_list,
+            instructions=first_msg.instructions,
+        )
 
     return message_history_without_system
 

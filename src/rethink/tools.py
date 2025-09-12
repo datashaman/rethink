@@ -81,7 +81,15 @@ def run_command(
         [ModelRequest.user_text_prompt(prompt)]
     )
     
-    prefix = model_response.parts[0].content.strip()
+    # Check if the first part is a TextPart with content
+    first_part = model_response.parts[0]
+    from pydantic_ai.messages import TextPart
+    if isinstance(first_part, TextPart):
+        prefix = first_part.content.strip()
+    else:
+        # Handle non-TextPart responses (ToolCallPart, etc.)
+        logger.warning(f"Unexpected response type: {type(first_part)}")
+        prefix = "unknown_response"
     logger.info(f"Command prefix detected: {prefix}")
     
     if prefix == "command_injection_detected":
@@ -936,6 +944,10 @@ def notebook_edit(
         if edit_mode == "insert" and cell_number > original_cell_count:
             return {"error": f"Cell number {cell_number} out of range for insertion. Can insert at positions 0 to {original_cell_count}"}
         
+        # Initialize variables that may be unbound in some paths
+        formatted_source: list[str] = []
+        operation_detail: str = ""
+        
         # Prepare the source (handle string vs list format)
         if edit_mode != "delete":
             # Split source into lines for notebook format
@@ -1014,6 +1026,10 @@ def notebook_edit(
             # Delete the cell
             cells.pop(cell_number)
             operation_detail = f"Deleted {deleted_type} cell at position {cell_number}"
+        
+        else:
+            # This should not happen due to validation above, but needed for type safety
+            return {"error": f"Invalid edit_mode: {edit_mode}. Must be one of: replace, insert, delete"}
         
         # Update notebook data
         notebook_data['cells'] = cells

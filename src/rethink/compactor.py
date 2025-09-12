@@ -1,5 +1,6 @@
 import enum
 import traceback
+from typing import Optional, TypeVar, Generic
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -31,6 +32,7 @@ K_TOKENS = 1024
 
 COMPACTOR_PROMPT = jinja_env.get_template("compactor.md.j2").render(cwd=Path.cwd())
 
+ContextT = TypeVar('ContextT', bound='CompactContext')
 
 class CompactContext(BaseModel):
     compacted_messages: list[ModelMessage] | None = None
@@ -73,7 +75,7 @@ class CompactStrategy(str, enum.Enum):
     """Keeping the last two previous messages"""
 
 
-class CompactorProcessor:
+class CompactorProcessor(Generic[ContextT]):
     def __init__(
         self,
         model: Model | KnownModelName,
@@ -84,7 +86,7 @@ class CompactorProcessor:
         in_conversation_compact_threshold: float = 0.8,
         system_prompt: str | None = None,
         *,
-        compact_agent: Agent = None,
+        compact_agent: Optional[Agent[None, CondenseResult]] = None,
     ):
         self.model_context_window = model_context_window
         self.model_settings = model_settings or {}
@@ -177,7 +179,7 @@ Users may refer to this tool as 'smol' or 'compact' as well. You should consider
         return history_messages, keep_messages
 
     async def __call__(
-        self, ctx: RunContext[CompactContext], message_history: list[ModelMessage]
+        self, ctx: RunContext[ContextT], message_history: list[ModelMessage]
     ) -> list[ModelMessage]:
         try:
             message_history = await self._compact(ctx, message_history)
@@ -201,9 +203,9 @@ Users may refer to this tool as 'smol' or 'compact' as well. You should consider
         return (current_token_comsumption and current_token_comsumption >= token_threshold) or will_overflow
 
     async def _compact(
-        self, ctx: RunContext[CompactContext], message_history: list[ModelMessage]
+        self, ctx: RunContext[ContextT], message_history: list[ModelMessage]
     ) -> list[ModelMessage]:
-        ctx = ctx.deps
+        deps = ctx.deps
         if not self.need_compact(message_history):
             logger.info("No need to compact history.")
             return message_history
@@ -236,7 +238,7 @@ Users may refer to this tool as 'smol' or 'compact' as well. You should consider
             "Keep this response CONCISE and wrap your analysis in <analysis> and <context> tags to organize your thoughts and ensure you've covered all necessary points. ",
             message_history=fix_system_prompt(history_messages, self.system_prompt),
         )
-        ctx.compactor_usage += result.usage()
+        deps.compactor_usage += result.usage()
 
         summary_prompt = f"""Condensed conversation summary(not in the history):
 <condense>
