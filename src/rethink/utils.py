@@ -1,3 +1,4 @@
+"""Utility functions for processing pydantic-ai messages and system prompts."""
 from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, SystemPromptPart
 
 

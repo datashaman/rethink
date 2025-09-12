@@ -1,3 +1,4 @@
+"""Conversation history compaction and summarization for managing token limits."""
 import enum
 import traceback
 from typing import Optional, TypeVar, Generic

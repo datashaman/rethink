@@ -1,3 +1,4 @@
+"""File system and shell tools for the AI agent to interact with the environment."""
 import subprocess
 import glob as glob_module
 import shlex

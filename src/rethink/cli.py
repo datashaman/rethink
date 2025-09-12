@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-"""Simple CLI to chat with pydantic-ai using Anthropic."""
+"""Command-line interface for interactive AI chat sessions."""
 import asyncio
 
 from .agent import create_agent, AgentContext

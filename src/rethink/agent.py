@@ -1,4 +1,4 @@
-"""Agent setup and configuration for the Rethink CLI."""
+"""Creates and configures the pydantic-ai Agent with Claude models and file system tools."""
 import os
 import sys
 import platform
